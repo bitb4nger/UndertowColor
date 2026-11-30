@@ -5,3 +5,5 @@ tools/chsim/build/
 __pycache__/
 .DS_Store
 tools/color/out/
+sdcard/
+build/
