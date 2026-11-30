@@ -19,7 +19,7 @@
 #include "../compat/Arduboy2.h"
 #include "../compat/ArduboyFX.h"
 #include "../compat/eeprom.h"
-namespace port { bool suspendSave(); void suspendClear(); bool late(); }   // (CHGame: src/compat/Port.cpp)
+namespace port { bool suspendSave(); void suspendClear(); bool late(); uint8_t extraTicks(); }   // (CHGame: src/compat/Port.cpp)
 #include "fxdata/fxdata.h"
 #include "story.h"
 #include "sfx.h"
@@ -907,20 +907,29 @@ void updateWalk() {
 }
 
 // B: tap = the next hero who hasn't acted; hold = the whole map (see drawMinimap)
+// (CHGame) SELECT: the whole map until SELECT or B again; START: the game menu from anywhere.
 uint8_t bHold;                                    // frames B has been held (0: not pressed here)
 const uint8_t MINIMAP_HOLD = 8;
+bool mapOpen;                                     // (CHGame) the whole map, opened with SELECT
+void openGameMenu() {
+  menuN = 6; menuOpt[0] = OPT_END; menuOpt[1] = OPT_SUSPEND; menuOpt[2] = OPT_ARMY; menuOpt[3] = OPT_SOUND; menuOpt[4] = OPT_RESTART; menuOpt[5] = OPT_QUIT;
+  menuSel = 0; confirmRow = NONE; state = ST_MENU; sfx(S_MENU);
+}
 void updateSelect() {
+  if (mapOpen) {
+    if (ab.justPressed(SELECT_BUTTON) || ab.justPressed(B_BUTTON)) { mapOpen = false; bHold = 255; sfx(S_CANCEL); }
+    return;
+  }
+  if (ab.justPressed(SELECT_BUTTON)) { mapOpen = true; bHold = 0; sfx(S_MENU); return; }
+  if (ab.justPressed(START_BUTTON)) { bHold = 0; openGameMenu(); return; }
   if (ab.justPressed(B_BUTTON)) bHold = 1;
-  else if (ab.pressed(B_BUTTON)) { if (bHold && bHold < 255 && ++bHold == MINIMAP_HOLD) sfx(S_MENU); }
+  else if (ab.pressed(B_BUTTON)) { if (bHold && bHold < 254 && ++bHold == MINIMAP_HOLD) sfx(S_MENU); }   // (255: B closed the map: ignored till let go)
   else { if (bHold && bHold < MINIMAP_HOLD) { jumpToNextReady(); sfx(S_CURSOR); } bHold = 0; }
   if (bHold >= MINIMAP_HOLD) return;
   moveCursor();
   if (ab.justPressed(A_BUTTON)) {
     uint8_t u = unitAt(curX, curY);
-    if (u == NONE) {                                      // the game menu
-      menuN = 6; menuOpt[0] = OPT_END; menuOpt[1] = OPT_SUSPEND; menuOpt[2] = OPT_ARMY; menuOpt[3] = OPT_SOUND; menuOpt[4] = OPT_RESTART; menuOpt[5] = OPT_QUIT;
-      menuSel = 0; confirmRow = NONE; state = ST_MENU; sfx(S_MENU);
-    }
+    if (u == NONE) openGameMenu();                        // the game menu
     else if (isEnemy(u)) { computeReach(u); state = ST_DANGER; sfx(S_CONFIRM); }
     else if (!joined(u) || (units[u].flags & F_MOVED)) openStatus(u, false);   // a captive, or done for the turn
     else {
@@ -939,6 +948,7 @@ void updateMove() {
 
 void updateMenu() {
   if (menuKeys(menuSel, menuN)) confirmRow = NONE;
+  if (ab.justPressed(START_BUTTON) && sel == NONE) { sfx(S_CANCEL); state = ST_SELECT; return; }   // (CHGame) START again: closed
   if (ab.justPressed(B_BUTTON)) {
     sfx(S_CANCEL);
     if (sel == NONE) { state = ST_SELECT; return; }
@@ -1466,7 +1476,7 @@ void loop() {
         ab.audio.saveOnOff();
       }
       drawChapter();
-      if (ab.justPressed(A_BUTTON)) startTalk(SC_OPEN, ST_DEPLOY);
+      if (ab.justPressed(A_BUTTON) || ab.justPressed(START_BUTTON)) startTalk(SC_OPEN, ST_DEPLOY);
       break;
     case ST_DEPLOY:   updateDeploy();   drawDeploy(); break;
     case ST_TALK:     updateTalk();     if (state == ST_TALK) drawTalk(); break;
@@ -1478,9 +1488,9 @@ void loop() {
       }
       if (state == ST_BANNER) drawBanner(); else drawMap(false);
       break;
-    case ST_SELECT:   updateSelect();   if (bHold >= MINIMAP_HOLD) drawMinimap(); else { drawMap(false); drawCursor(); drawHud(); } break;
+    case ST_SELECT:   updateSelect();   if (state == ST_SELECT && (mapOpen || (bHold >= MINIMAP_HOLD && bHold != 255))) drawMinimap(); else { drawMap(false); drawCursor(); drawHud(); } break;
     case ST_MOVE:     updateMove();     drawMap(true);  drawCursor(); drawHud(); break;
-    case ST_WALK:     updateWalk(); if (port::late() && state == ST_WALK) updateWalk(); drawMap(false); drawHud(); break;
+    case ST_WALK:     updateWalk(); for (uint8_t n = port::extraTicks(); n && state == ST_WALK; n--) updateWalk(); drawMap(false); drawHud(); break;
     case ST_DANGER:                                          // A again: that enemy's card
       if (ab.justPressed(A_BUTTON)) openStatus(unitAt(curX, curY), false);
       else if (ab.justPressed(B_BUTTON)) state = ST_SELECT;
@@ -1489,7 +1499,7 @@ void loop() {
     case ST_ITEMS:    updateItems();    drawMap(false); drawCursor(); drawHud(); if (state == ST_ITEMS) drawItems(); else if (state == ST_MENU) drawMenu(); break;
     case ST_TARGET:   updateTarget();   drawMap(false); drawCursor(); drawHud(); break;
     case ST_FORECAST: updateForecast(); if (state == ST_FORECAST) drawForecast(); break;
-    case ST_BATTLE:   drawBattle();     updateBattle(); if (port::late() && state == ST_BATTLE) updateBattle(); break;
+    case ST_BATTLE:   drawBattle();     updateBattle(); for (uint8_t n = port::extraTicks(); n && state == ST_BATTLE; n--) updateBattle(); break;   // (CHGame) at the same speed however slow the frame
     case ST_HEALFX:   drawHealFx();     if (!--timer) { if (bA == bD) finishBattle(); else gainExp(bA, 12, true); } break;
     case ST_TRADE:    updateTrade();    if (state == ST_TRADE) drawTrade(); else drawDeploy(); break;
     case ST_SHOP:     updateShop();     if (state == ST_SHOP) drawShop(); else drawDeploy(); break;
