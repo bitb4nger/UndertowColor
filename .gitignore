@@ -4,3 +4,4 @@ tools/chsim/build/
 *.o
 __pycache__/
 .DS_Store
+tools/color/out/

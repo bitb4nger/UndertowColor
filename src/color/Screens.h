@@ -173,7 +173,7 @@ void drawHud() {
         int x = ts(5, y0 + 5, U_TURN, C_SAND);
         x = numS(x, y0 + 5, turn, C_PAPER);
         if (objType == OBJ_SURVIVE) { x = textS(x + 1, y0 + 5, "/", C_SAND); numS(x + 1, y0 + 5, objTurns, C_PAPER); }
-        textS(5, y0 + 14, "HOLD B: MAP", C_SLATE);
+        textS(5, y0 + 14, "SELECT: MAP", C_SLATE);
     }
     // the ground
     uint8_t t = terrainAt(tx, ty);
@@ -221,6 +221,7 @@ void drawMinimap() {
     int x = ts(6, 94, U_TURN, C_SAND); numS(x, 94, turn, C_PAPER);
     x = ts(6, 104, U_US, C_AZURE); numS(x, 104, n[0], C_PAPER);
     x = ts(6, 114, U_FOES, C_CRIMSON); numS(x, 114, n[1], C_PAPER);
+    if (mapOpen) textR(123, 114, "SELECT: BACK", C_SLATE);
 }
 
 // ---------------------------------------------------------------------------------- menus
@@ -578,21 +579,28 @@ void drawTalk() {
     drawMap(false);
     gfx_remapRect(0, 0, 128, MAP_ROWS, RM_DIM);
     gfx_fillRect(0, MAP_ROWS, 128, 128 - MAP_ROWS, C_INK);
+    // The lines are written for the FX game's 68-px panel (17 characters, up
+    // to 5 lines): the box runs the whole width under the portrait, which
+    // stands on it -- heroes on the left, everyone else on the right.
+    const int by = 82, bh = 45;
     bool face = talkWho != NONE && nameInfo(talkWho, 0) != NONE;
-    int bx = face ? 60 : 4, by = 66;
-    if (face) drawPortrait(talkWho, 2, 63);
-    gfx_rect(bx - 1, by - 1, 128 - bx - 2, 128 - by, C_INK);
-    card(bx, by, 128 - bx - 4, 126 - by, false, C_NAVY, C_SAND);
-    plank(bx + 2, by - 6, textW(str(STR_NAME + talkWho)) + 10, 11);
-    textS(bx + 7, by - 4, strBuf, C_PAPER);
-    int x = bx + 3, y = by + 9;
+    bool right = talkWho >= NUM_HEROES;
+    int px = right ? 128 - 4 - 56 : 4;
+    if (face) drawPortrait(talkWho, px, by - 64);
+    gfx_rect(1, by - 1, 126, bh + 2, C_INK);
+    card(2, by, 124, bh, false, C_NAVY, C_SAND);
+    int nw = textW(str(STR_NAME + talkWho)) + 10;
+    int nx = !face ? 6 : right ? px - nw - 3 : px + 56 + 3;
+    plank(nx, by - 6, nw, 11);
+    textS(nx + 5, by - 4, strBuf, C_PAPER);
+    int x0 = face && right ? 122 - 68 : 8, x = x0, y = by + 8;
     for (uint8_t i = 0; i < talkShown; i++) {
         char ch = FX::readIndexedUInt8(talkAddr + 3, i);
-        if (ch == '\n') { x = bx + 3; y += 8; continue; }
+        if (ch == '\n') { x = x0; y += 7; continue; }
         glyph(x + 1, y + 1, ch, C_INK);
         x = glyph(x, y, ch, C_PAPER);
     }
-    if (talkShown >= talkLen) chevron(118, 120, ab.frameCount);
+    if (talkShown >= talkLen) chevron(face && right ? 6 : 118, 120, ab.frameCount);
 }
 
 // ---------------------------------------------------------------------------------- phase banner
@@ -709,10 +717,9 @@ void drawTrade() {
 void drawChapter() {
     using namespace col;
     ensure();
-    uc::page(UC_CARDS + chapter * 8192u);
-    plank(84, 4, 41, 10);
-    textC(104, 6, str(ab.audio.enabled() ? U_SNDON : U_SNDOFF), C_PAPER);
-    if (ab.frameCount & 16) textC(64, 112, "A  BEGIN", C_SAND);
+    uc::page(UC_CARDS + chapter * 8192u);                  // its label, name, scene and goal (tools/color/screens.py)
+    textS(5, 119, str(ab.audio.enabled() ? U_SNDON : U_SNDOFF), C_STONE);
+    if (ab.frameCount & 16) textR(123, 119, "A BEGIN", C_GOLD);
 }
 
 uint8_t chLabel(int x, int y, uint8_t ch, uint8_t c) {        // "3" or "3X": the chapter's own label
@@ -724,19 +731,18 @@ uint8_t chLabel(int x, int y, uint8_t ch, uint8_t c) {        // "3" or "3X": th
 void drawEnd() {
     using namespace col;
     ensure();
-    uc::page(UC_PAGES + (won ? 0 : 1) * 8192u);
-    if (!won) return;
-    const int Y = 16;
-    textC(64, 26 + Y, str(lastChapter() ? U_CONTINUED : U_CLEAR), C_PAPER);
+    uc::page(UC_PAGES + (won ? 0 : 1) * 8192u);            // the words VICTORY / DEFEAT are the page's
+    if (!won) { if (ab.frameCount & 16) textC(64, 118, "A  TRY AGAIN", C_GOLD); return; }
+    textC(64, 64, str(lastChapter() ? U_CONTINUED : U_CLEAR), C_PAPER);   // in the page's panel, rows 58-113
     uint8_t n = 0, first = NONE;
     for (uint8_t h = 0; h < NUM_HEROES; h++)
         if ((deployMask & bit16(h)) && (units[h].flags & F_FALLEN)) { if (!n++) first = h; }
     if (n) {
-        int x = ts(36, 34 + Y, U_FELL, C_CRIMSON); x = textS(x, 34 + Y, nm(first), C_PAPER);
-        if (n > 1) { x = textS(x + 3, 34 + Y, "+", C_PAPER); numS(x, 34 + Y, n - 1, C_PAPER); }
+        int x = ts(36, 74, U_FELL, C_CRIMSON); x = textS(x, 74, nm(first), C_PAPER);
+        if (n > 1) { x = textS(x + 3, 74, "+", C_PAPER); numS(x, 74, n - 1, C_PAPER); }
     }
     for (uint8_t i = 0; i < 2; i++) {
-        int y = 43 + Y + i * 11;
+        int y = 89 + i * 12;
         if (i == titleSel) plank(30, y - 2, 68, 10);
         textC(64, y, str(i ? U_RESTART : U_ONWARD), i == titleSel ? C_GOLD : C_SAND);
     }
@@ -745,19 +751,25 @@ void drawEnd() {
 void drawEpilogue() {
     using namespace col;
     ensure();
-    uc::page(UC_PAGES + 2 * 8192u);
-    const int Y = 16;
+    uc::page(UC_PAGES + 2 * 8192u);                        // the frame, THE RECORD, the rank's box
     uint8_t allies = 0, lost = 0, found = 0;
     for (uint8_t h = 0; h < NUM_HEROES; h++) { allies += joined(h); lost += cond(0xA0 | h); }
     for (uint16_t f = storyFlags & SIDE_FLAGS; f; f >>= 1) found += f & 1;
     uint16_t turns = tally() + turn - (objType == OBJ_SURVIVE);
     uint8_t k = rankOf(found * 4 + allies * 2 - lost * 6, turns);
-    numR(50, 17 + Y, allies, C_PAPER); numR(50, 25 + Y, lost, C_PAPER); numR(50, 33 + Y, found, C_PAPER); numR(50, 41 + Y, turns, C_PAPER);
+    static const char *const L[4] = {"ALLIES", "LOST", "SECRETS", "TURNS"};
+    uint16_t v[4] = { allies, lost, found, turns };
+    for (uint8_t i = 0; i < 4; i++) {
+        int y = 30 + i * 9;
+        textS(12, y, L[i], C_SAND);
+        for (int dx = 48; dx < 56; dx += 2) gfx_pixel(dx, y + 4, C_SLATE);
+        numR(70, y, v[i], C_PAPER);
+    }
     char r[2] = { (char)(k ? 'A' - 1 + k : 'S'), 0 };
-    textSX(92, 24 + Y, r, C_GOLD, 3);
-    tc(64, 52 + Y + 4, U_RANK0 + k, C_GOLD);
+    textSX(93, 40, r, C_GOLD, 3);
+    tc(64, 72, U_RANK0 + k, C_GOLD);
     // a stone for each hero lost
-    int x = 6, y = 92;
+    int x = 6, y = 90;
     for (uint8_t h = 0; h < NUM_HEROES; h++) {
         if (!cond(0xA0 | h)) continue;
         gfx_fillRect(x, y, 9, 11, C_STONE); gfx_hline(x + 1, y - 1, 7, C_STONE); gfx_rect(x, y, 9, 11, C_SLATE);
@@ -796,7 +808,7 @@ const char *optLabel(uint8_t i) {
 __attribute__((noinline)) void updateTitle() {
     using namespace col;
     if (titleMode == 0) {
-        if (ab.justPressed(A_BUTTON)) { sfx(S_CONFIRM); openRecords(); recSel = 0; }
+        if (ab.justPressed(A_BUTTON) || ab.justPressed(START_BUTTON)) { sfx(S_CONFIRM); openRecords(); recSel = 0; }
         return;
     }
     if (titleMode == 1) {
@@ -833,9 +845,8 @@ void drawTitle() {
     using namespace col;
     ensure();
     if (titleMode == 0) {
-        uc::page(UC_TITLE);
-        if (ab.frameCount & 16) textC(64, 100, "PRESS A", C_GOLD);
-        textC(64, 116, "COLOR", C_SLATE);
+        uc::page(UC_TITLE);                                 // UNDERTOW COLOR and the drowned sword (tools/color/screens.py)
+        if (ab.frameCount & 16) textC(64, 117, "PRESS A", C_GOLD);
         return;
     }
     gfx_clear(C_INK);
@@ -873,6 +884,14 @@ void drawTitle() {
 #include <stdlib.h>
 void simShot() {
     static bool done;
+    // UC_END=won|lost|record: at the first map turn, straight to that end screen
+    if (!done && getenv("UC_END") && state == ST_SELECT) {
+        done = true;
+        const char *e = getenv("UC_END");
+        if (!strcmp(e, "record")) state = ST_EPILOGUE;
+        else { won = !strcmp(e, "won"); if (won) units[2].flags |= F_FALLEN; titleSel = 0; state = ST_END; }
+        return;
+    }
     if (done || !getenv("UC_FC") || state != ST_SELECT || ab.frameCount < (uint16_t)atoi(getenv("UC_FC"))) return;
     done = true;
     uint8_t e = NUM_HEROES;

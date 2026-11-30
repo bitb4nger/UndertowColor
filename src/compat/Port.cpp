@@ -52,7 +52,7 @@ static void show() {
 static const char *saveNote = "";
 extern audio::Effect sndFx[3];                  // the sound's effects table (below, by soundTick)
 static bool silent;                             // DOWN held at power-on: the sound never starts (a test)
-static const char *build = "COLOR 2.0";
+static const char *build = "COLOR 2.1";
 // A message on its own screen (the card, before the colour pack can be read).
 static void message(const char *a, const char *b, const char *c, uint8_t col) {
     gfx_clear(C_INK);
@@ -432,7 +432,7 @@ void boot() {
     silent = true;                              // the simulator holds no button at power-on
 #endif
     if (silent) {                               // the buzzer pin is never set up, no note ever starts
-        build = "COLOR 2.0 SILENT";
+        build = "COLOR 2.1 SILENT";
         return;
     }
     audio::begin(sndFx, 3);                     // two sequence buffers and a rest (see sndPlay)
@@ -481,13 +481,27 @@ static void showStats() {
 }
 
 #endif
-static bool wasLate;
-bool late() { return wasLate; }                 // the last frame took over 1.5 of the game's 33 ms
+// Timed animations (the battle, the walk) run on the game's 30 Hz tick, one
+// tick a frame. A frame that takes longer to draw -- a big battle figure
+// streamed from the card, Hale's armour more than Brannock's horse -- would
+// slow them down, so the time a frame takes is counted, and every whole tick
+// beyond its own is owed: the game runs that many more ticks before drawing
+// again. (Before: one extra tick only when a frame took over 50 ms, so a
+// 45 ms frame ran at 3/4 speed and a 90 ms one at 2/3.)
+static const uint32_t TICK_US = 33333;          // the game's frame rate, 30
+static const uint8_t MAX_OWED = 3;              // a frame catches up 4 ticks at most
+static uint8_t owed;
+uint8_t extraTicks() { return owed; }
+bool late() { return owed; }
 void present(bool) {
-    static uint32_t prev;
-    uint32_t now = micros();
-    wasLate = now - prev > 50000;
+    static uint32_t prev, acc;                  // acc: time the frames have run past their ticks
+    uint32_t now = micros(), dt = now - prev;
     prev = now;
+    if (dt > 250000) dt = TICK_US;              // a load, a card retry, the first frame: no rush after it
+    acc = acc + dt > TICK_US ? acc + dt - TICK_US : 0;   // this frame's own tick (an early frame banks nothing)
+    owed = acc / TICK_US;
+    if (owed > MAX_OWED) { owed = MAX_OWED; acc = 0; }
+    else acc -= owed * TICK_US;
 #ifdef CHSIM
     if (getenv("UC_TRACE")) fprintf(stderr, "|\n");
 #endif
