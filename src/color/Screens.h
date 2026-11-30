@@ -884,6 +884,20 @@ void drawTitle() {
 #include <stdlib.h>
 void simShot() {
     static bool done;
+    // UC_FIGHT=h,n[,r[,d]]: at the first map turn, hero h fights the n-th foe still standing, d squares off (r: the foe attacks)
+    if (!done && getenv("UC_FIGHT") && state == ST_SELECT) {
+        done = true;
+        int h = 0, n = 0, r = 0, d = 1;
+        sscanf(getenv("UC_FIGHT"), "%d,%d,%d,%d", &h, &n, &r, &d);
+        uint8_t e = NONE;
+        for (uint8_t i = NUM_HEROES; i < MAX_UNITS && e == NONE; i++)
+            if (units[i].hp && isEnemy(i) && !n--) e = i;
+        if (e != NONE) {
+            units[h].x = units[e].x >= d ? units[e].x - d : units[e].x + d; units[h].y = units[e].y;   // d squares apart
+            if (r) startBattle(e, h, ST_SELECT); else startBattle(h, e, ST_SELECT);
+        }
+        return;
+    }
     // UC_END=won|lost|record: at the first map turn, straight to that end screen
     if (!done && getenv("UC_END") && state == ST_SELECT) {
         done = true;
