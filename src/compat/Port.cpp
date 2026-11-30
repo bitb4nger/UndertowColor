@@ -225,18 +225,18 @@ bool fxBegin() {
     for (;;) {
         dropCache();
         // card::begin(): CHSdSave's start-up (Filmote's sequence: CMD0 for up to 2 s)
-        if (!card::begin()) { waitRetry("NO SD CARD", "UNDERTOW.DAT GOES ON IT"); continue; }
-        if (card::mount(buf) != card::OK) { waitRetry("THE CARD HAS NO FAT VOLUME", "FORMAT IT FAT32"); continue; }
-        if (card::find("UNDERTOWDAT", f, buf) != card::OK) { waitRetry("NO UNDERTOW.DAT", "COPY IT TO THE CARD"); continue; }
+        if (!card::begin()) { waitRetry("NO SD CARD", ""); continue; }
+        if (card::mount(buf) != card::OK) { waitRetry("CARD NOT FAT32", ""); continue; }
+        if (card::find("UNDERTOWDAT", f, buf) != card::OK) { waitRetry("NO UNDERTOW.DAT", ""); continue; }
         int8_t r = card::runs(f, runs, MAX_RUNS, buf);
-        if (r <= 0) { waitRetry("UNDERTOW.DAT IS IN TOO", "MANY PIECES: COPY IT AGAIN"); continue; }
+        if (r <= 0) { waitRetry("UNDERTOW.DAT IN PIECES", "COPY IT AGAIN"); continue; }
         nRuns = (uint8_t)r;
         break;
     }
     dataSize = f.size;
     // The save file: without it the game still plays, it just can't keep a save.
     int8_t s = savefile::open("UNDERTOWSAV", "UNDT", SLOTS_N, KINDS, buf);
-    saveNote = s == savefile::OK ? "" : s == savefile::E_NOFILE ? "NO UNDERTOW.SAV: NO SAVES" : "UNDERTOW.SAV IS OLD: COPY THE NEW ONE";
+    saveNote = s == savefile::OK ? "" : s == savefile::E_NOFILE ? "NO UNDERTOW.SAV" : "OLD UNDERTOW.SAV";
     dropCache();
     if (s != savefile::OK) {                    // the game plays on, but say why nothing will be kept
         message("SAVES ARE OFF", saveNote, "A: PLAY ANYWAY", C_CRIMSON);
@@ -397,7 +397,7 @@ bool packOk() {
     return h[0] == 'U' && h[1] == 'C' && h[2] == 'O' && h[3] == 'L' && id == UC_BUILD && dataSize >= UC_BASE + UC_SIZE;
 }
 void packError() {
-    message("UNDERTOW.DAT IS FROM", "ANOTHER BUILD OF THE GAME", "COPY THIS BUILD'S TO THE CARD", C_CRIMSON);
+    message("UNDERTOW.DAT IS FROM", "ANOTHER BUILD", "", C_CRIMSON);
     for (;;) { show(); poll(); delay(30); }
 }
 

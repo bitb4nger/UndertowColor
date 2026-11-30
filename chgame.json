@@ -6,9 +6,22 @@
   "url": "https://github.com/bitb4nger/UndertowColor",
   "description": "A Fire Emblem-style tactics campaign: 22 chapters and 7 hidden ones, permadeath, recruits and a demon to seal. A colour port of Undertow for the Arduboy FX.",
   "buttons": [
-    {"control": "A", "action": "Select, confirm"},
-    {"control": "B", "action": "Back; tap for the next ready hero, hold for the map"},
-    {"control": "START", "action": "Game menu (hold 3 s: back to the SD menu)"},
-    {"control": "SELECT", "action": "Whole map"}
-  ]
+    {
+      "control": "A",
+      "action": "Select, confirm"
+    },
+    {
+      "control": "B",
+      "action": "Back; on the map, the next hero who has not moved"
+    },
+    {
+      "control": "START",
+      "action": "Game menu (hold 3 s: back to the SD menu)"
+    },
+    {
+      "control": "SELECT",
+      "action": "Whole map"
+    }
+  ],
+  "version": "2.1"
 }

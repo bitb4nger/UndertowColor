@@ -221,7 +221,6 @@ void drawMinimap() {
     int x = ts(6, 94, U_TURN, C_SAND); numS(x, 94, turn, C_PAPER);
     x = ts(6, 104, U_US, C_AZURE); numS(x, 104, n[0], C_PAPER);
     x = ts(6, 114, U_FOES, C_CRIMSON); numS(x, 114, n[1], C_PAPER);
-    if (mapOpen) textR(123, 114, "SELECT: BACK", C_SLATE);
 }
 
 // ---------------------------------------------------------------------------------- menus
@@ -581,26 +580,24 @@ void drawTalk() {
     gfx_fillRect(0, MAP_ROWS, 128, 128 - MAP_ROWS, C_INK);
     // The lines are written for the FX game's 68-px panel (17 characters, up
     // to 5 lines): the box runs the whole width under the portrait, which
-    // stands on it -- heroes on the left, everyone else on the right.
+    // stands on it.
     const int by = 82, bh = 45;
     bool face = talkWho != NONE && nameInfo(talkWho, 0) != NONE;
-    bool right = talkWho >= NUM_HEROES;
-    int px = right ? 128 - 4 - 56 : 4;
-    if (face) drawPortrait(talkWho, px, by - 64);
+    if (face) drawPortrait(talkWho, 4, by - 64);
     gfx_rect(1, by - 1, 126, bh + 2, C_INK);
     card(2, by, 124, bh, false, C_NAVY, C_SAND);
     int nw = textW(str(STR_NAME + talkWho)) + 10;
-    int nx = !face ? 6 : right ? px - nw - 3 : px + 56 + 3;
+    int nx = face ? 63 : 6;
     plank(nx, by - 6, nw, 11);
     textS(nx + 5, by - 4, strBuf, C_PAPER);
-    int x0 = face && right ? 122 - 68 : 8, x = x0, y = by + 8;
+    int x = 8, y = by + 8;
     for (uint8_t i = 0; i < talkShown; i++) {
         char ch = FX::readIndexedUInt8(talkAddr + 3, i);
-        if (ch == '\n') { x = x0; y += 7; continue; }
+        if (ch == '\n') { x = 8; y += 7; continue; }
         glyph(x + 1, y + 1, ch, C_INK);
         x = glyph(x, y, ch, C_PAPER);
     }
-    if (talkShown >= talkLen) chevron(face && right ? 6 : 118, 120, ab.frameCount);
+    if (talkShown >= talkLen) chevron(118, 120, ab.frameCount);
 }
 
 // ---------------------------------------------------------------------------------- phase banner
@@ -718,8 +715,7 @@ void drawChapter() {
     using namespace col;
     ensure();
     uc::page(UC_CARDS + chapter * 8192u);                  // its label, name, scene and goal (tools/color/screens.py)
-    textS(5, 119, str(ab.audio.enabled() ? U_SNDON : U_SNDOFF), C_STONE);
-    if (ab.frameCount & 16) textR(123, 119, "A BEGIN", C_GOLD);
+    textS(5, 119, str(ab.audio.enabled() ? U_SNDON : U_SNDOFF), C_STONE);   // (A BEGIN is the page's)
 }
 
 uint8_t chLabel(int x, int y, uint8_t ch, uint8_t c) {        // "3" or "3X": the chapter's own label
@@ -732,7 +728,7 @@ void drawEnd() {
     using namespace col;
     ensure();
     uc::page(UC_PAGES + (won ? 0 : 1) * 8192u);            // the words VICTORY / DEFEAT are the page's
-    if (!won) { if (ab.frameCount & 16) textC(64, 118, "A  TRY AGAIN", C_GOLD); return; }
+    if (!won) return;                                       // (A TRY AGAIN is the page's)
     textC(64, 64, str(lastChapter() ? U_CONTINUED : U_CLEAR), C_PAPER);   // in the page's panel, rows 58-113
     uint8_t n = 0, first = NONE;
     for (uint8_t h = 0; h < NUM_HEROES; h++)
@@ -757,14 +753,7 @@ void drawEpilogue() {
     for (uint16_t f = storyFlags & SIDE_FLAGS; f; f >>= 1) found += f & 1;
     uint16_t turns = tally() + turn - (objType == OBJ_SURVIVE);
     uint8_t k = rankOf(found * 4 + allies * 2 - lost * 6, turns);
-    static const char *const L[4] = {"ALLIES", "LOST", "SECRETS", "TURNS"};
-    uint16_t v[4] = { allies, lost, found, turns };
-    for (uint8_t i = 0; i < 4; i++) {
-        int y = 30 + i * 9;
-        textS(12, y, L[i], C_SAND);
-        for (int dx = 48; dx < 56; dx += 2) gfx_pixel(dx, y + 4, C_SLATE);
-        numR(70, y, v[i], C_PAPER);
-    }
+    numR(70, 30, allies, C_PAPER); numR(70, 39, lost, C_PAPER); numR(70, 48, found, C_PAPER); numR(70, 57, turns, C_PAPER);   // the labels are the page's
     char r[2] = { (char)(k ? 'A' - 1 + k : 'S'), 0 };
     textSX(93, 40, r, C_GOLD, 3);
     tc(64, 72, U_RANK0 + k, C_GOLD);
@@ -808,7 +797,7 @@ const char *optLabel(uint8_t i) {
 __attribute__((noinline)) void updateTitle() {
     using namespace col;
     if (titleMode == 0) {
-        if (ab.justPressed(A_BUTTON) || ab.justPressed(START_BUTTON)) { sfx(S_CONFIRM); openRecords(); recSel = 0; }
+        if (ab.justPressed(A_BUTTON)) { sfx(S_CONFIRM); openRecords(); recSel = 0; }
         return;
     }
     if (titleMode == 1) {
@@ -830,7 +819,7 @@ __attribute__((noinline)) void updateTitle() {
     switch (o) {
         case O_RESUME:
             if (port::suspendLoad()) {
-                sel = NONE; confirmRow = NONE; menuN = 0; bHold = 0;
+                sel = NONE; confirmRow = NONE; menuN = 0; mapOpen = false;
                 state = ST_SELECT; musicStop();
                 return;
             }

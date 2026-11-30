@@ -790,6 +790,7 @@ def card(ch):
     p.hline(0, 116, W, INK)
     border(p)
     p.rect(2, 117, W - 4, 9, INK)
+    small_text(p, "A BEGIN", 123 - SMALL.width("A BEGIN"), 119, GOLD)     # the game writes B SOUND on the left
     return p
 
 
@@ -845,14 +846,15 @@ def defeat():
     x0 = 64 - big.shape[1] // 2
     mm[12:12 + big.shape[0], x0:x0 + big.shape[1]] = big
     lettering(p, mm, 12, 14, [STONE, CRIMSON, CRIMSON, WINE], depth=2, side=INK, glint=PAPER)
-    small_centre(p, "THE WATERS CLOSE OVER", 64, 108, STONE)
+    small_centre(p, "THE WATERS CLOSE OVER", 64, 104, STONE)
+    small_centre(p, "A  TRY AGAIN", 64, 116, GOLD)
     border(p, WINE, CRIMSON)
     return p
 
 
 def record():
-    """The record after the last chapter. The game writes the labels and
-    numbers (rows 28-66, x 10-62), the rank letter in the box (76-120), the
+    """The record after the last chapter, with its labels. The game writes the
+    numbers (right-aligned at x 70), the rank letter in the box (76-120), the
     rank's name at 74 and a stone for each hero lost from 88."""
     p = Pic(INK)
     p.rect(0, 0, W, H, NAVY)
@@ -870,6 +872,11 @@ def record():
     plank(p, 98 - w // 2 - 4, 26, w + 8, 8, WINE, CRIMSON)
     small_centre(p, "RANK", 98, 28, GOLD)
     # the stones' ground
+    for i, lab in enumerate(("ALLIES", "LOST", "SECRETS", "TURNS")):   # the game writes the numbers, right-aligned at 70
+        y = 30 + i * 9
+        small_text(p, lab, 12, y, SAND)
+        for dx in range(48, 56, 2):
+            p.px(dx, y + 4, SLATE)
     small_text(p, "THE FALLEN", 6, 80, SAND)
     p.rect(50, 82, W - 56, 1, EARTH)
     return p
